@@ -13,14 +13,14 @@ const Sky=prog('attribute vec2 p;varying vec2 u;void main(){u=p;gl_Position=vec4
 vec2 q=vec2(u.x*a,u.y);float d=length(q-vec2(.05,.56));float c=nz(vec3(q*2.5+vec2(t*.05,0),t*.03))*.65+nz(vec3(q*7.,t*.1))*.35;
 vec3 col=mix(vec3(.34,.03,.07),vec3(.03,0,.05),clamp(u.y,0.,1.));col+=vec3(1.,.12,.1)*exp(-d*5.)*.7;
 if(d<.19)col=vec3(1.,.42,.3)*(.75+.35*nz(vec3(q*24.,1.)));col*=1.-smoothstep(.45,.8,c)*.75;col+=vec3(.5,.02,.08)*smoothstep(.5,.9,c)*.5;gl_FragColor=vec4(col,1);}`);
-const P=prog(`attribute vec3 p,n;attribute vec4 c;uniform mat4 V,M;varying vec3 q,w,N;varying vec4 C;
-void main(){q=p;C=c;vec4 m=M*vec4(p,1.);w=m.xyz;N=mat3(M)*n;gl_Position=V*m;}`,NZ+`varying vec3 q,w,N;varying vec4 C;uniform vec4 K[5];uniform float t,dom;
+const P=prog(`attribute vec3 p,n;attribute vec4 c;uniform mat4 V,M;uniform float am;uniform vec3 cen;varying vec3 q,w,N;varying vec4 C;
+void main(){q=p;C=c;vec3 a=cen+(p-cen)*(1.-.32*am)*(1.+.26*am*sin(p.y*17.+p.x*11.)*sin(p.z*13.+p.y*7.));vec4 m=M*vec4(a,1.);w=m.xyz;N=mat3(M)*n;gl_Position=V*m;}`,NZ+`varying vec3 q,w,N;varying vec4 C;uniform vec4 K[5];uniform float t,dom;
 void main(){float e=9.;for(int i=0;i<5;i++){if(dot(K[i].xyz,K[i].xyz)>0.){float d=dot(K[i].xyz,q)+K[i].w;if(d<0.)discard;e=min(e,d);}}
 vec3 E=vec3(0,3.6,0),n=normalize(N),v=normalize(E-w),col;float r=nz(q*7.)*.6+nz(q*23.)*.4;
-if(!gl_FrontFacing){col=mix(vec3(.45,0,.05),vec3(1.,.25,.15),nz(q*5.+t))*(.8+.5*r);}else{
+bool pele=C.a>.015&&C.a<.025;if(pele)r=mix(.6,r,.18);if(!gl_FrontFacing){col=mix(vec3(.45,0,.05),vec3(1.,.25,.15),nz(q*5.+t))*(.8+.5*r);}else{
 vec3 L=normalize(vec3(.1,.7,-.7));float l=max(dot(n,L),0.),l2=max(dot(n,normalize(vec3(-.5,.6,.6))),0.),rim=pow(1.-max(dot(n,v),0.),3.);
 col=C.rgb*(.55+.7*r)*(vec3(.2,.16,.3)+vec3(1.,.35,.3)*l+vec3(.55,.55,.8)*l2);
-col+=vec3(1.,.1,.2)*rim*.7*step(.05,w.y)+vec3(1.,.5,.4)*pow(max(dot(reflect(-L,n),v),0.),24.)*.5;col=mix(col,C.rgb*1.5,C.a);
+col+=vec3(1.,.1,.2)*rim*.7*step(.05,w.y)*(pele?.35:1.)+vec3(1.,.5,.4)*pow(max(dot(reflect(-L,n),v),0.),24.)*.5;col=mix(col,C.rgb*1.5,C.a);
 if(w.y<.03&&C.a<.5){vec2 g2=abs(fract(w.xz*.7)-.5);col*=1.-.55*step(.46,max(g2.x,g2.y));col+=vec3(.9,.05,.1)*smoothstep(.035,0.,abs(nz(w*.5)-.5))*(.6+.4*sin(t*3.+w.z));}}
 col+=vec3(1.,.45,.4)*smoothstep(.16,0.,e)*1.4;col=mix(col,vec3(.25,.02,.06),clamp((length(E-w)-16.)/50.,0.,.92));
 gl_FragColor=vec4(col*(1.-dom*.55*(1.-C.a)),1);}`);
@@ -80,11 +80,42 @@ o:[...o.o],t:pt(M,o.c).map((v,i)=>v-o.o[i]-o.c[i]),r:o.r*.72,
 v:[n[0]*s*(1+R()*2)+o.v[0]*.5,n[1]*s*2+R()*3,n[2]*s*2-R()*2],axis:[R()-.5,R()-.5,R()-.5].map((v,i,q)=>v/Math.hypot(...q)),a:0,w:(R()-.5)*4,t0:.01});
 for(let i=0;i<14;i++)parts.push({p:[...w],v:[(R()-.5)*14,R()*9-2,(R()-.5)*10],l:.4+R()*.8,br:R()<.3})}
 objs=novos}
-function cortar(dx,dy){const l=Math.hypot(dx,dy)||1,x=dx/l,y=-dy/l;for(const off of[0,.22,-.26]){fatia(x,y,off);cortes.push({x,y,off,t:0})}shake=1;flash=1}
+// mão em 1ª pessoa: 21 pontos da câmera viram ossos 3D
+const cil=faz(L=>L([[1,0],[1,1]],14,[.92,.64,.5,.02])),esf=faz(L=>L(ball(1),14,[.92,.64,.5,.02])),unha=faz(L=>L(ball(1),10,[.12,.02,.05,0])),manga=faz(L=>L([[1.15,0],[1.35,.15],[1.7,1]],16,[.16,.1,.2,0])),faixa=faz(L=>L([[1.22,0],[1.22,.12]],16,ouro));
+const OSSOS=[[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],[9,13],[13,14],[14,15],[15,16],[13,17],[0,17],[17,18],[18,19],[19,20],[0,9],[0,13],[1,5]];
+// pose parada: dois dedos esticados
+const POSE=[[0,0,0],[-.3,.25,0],[-.45,.5,-.1],[-.3,.68,-.22],[-.08,.72,-.3],[-.28,.95,0],[-.34,1.35,0],[-.37,1.65,0],[-.39,1.9,0],[0,1,0],[0,1.45,0],[.01,1.78,0],[.02,2.05,0],[.25,.93,0],[.3,1.1,-.3],[.27,.83,-.4],[.24,.62,-.35],[.46,.8,0],[.53,.95,-.27],[.48,.72,-.37],[.42,.55,-.3]];
+let jun=POSE.map(p=>[...p]),pos=[.62,.5],golpe=0,incl=-.75,prof=0,gx=1,gy=0,tips=[],V=tr(0,0,0),ondas=[];
+const proj=([x,y,z])=>{const w=V[3]*x+V[7]*y+V[11]*z+V[15];return w<.3?null:[((V[0]*x+V[4]*y+V[8]*z+V[12])/w+1)*g.width/2,(1-(V[1]*x+V[5]*y+V[9]*z+V[13])/w)*g.height/2,w]};
+function haste(m,a,b,r,draw){const y=b.map((v,i)=>v-a[i]),l=Math.hypot(...y)||1,u=y.map(v=>v/l),ref=Math.abs(u[2])>.95?[1,0,0]:[0,0,1];
+const cr=(p,q)=>[p[1]*q[2]-p[2]*q[1],p[2]*q[0]-p[0]*q[2],p[0]*q[1]-p[1]*q[0]],n=v=>{const k=Math.hypot(...v)||1;return v.map(x=>x/k)},x=n(cr(u,ref)),z=cr(x,u);
+draw(m,[...x.map(v=>v*r),0,...y,0,...z.map(v=>v*r),0,...a,1],[])}
+function desenhaMao(draw,dt,ms){const vivo=mao_&&ms-mao_.t<350,k=Math.min(dt*32,1);let alvo=POSE,ap=[.62,.6],perto=0;
+if(vivo){const p=mao_.p,t=Math.hypot(p[27]-p[0],p[28]-p[1],p[29]-p[2])||.09;alvo=POSE.map((_,i)=>[(p[i*3]-p[0])/t,-(p[i*3+1]-p[1])/t,-(p[i*3+2]-p[2])/t]);ap=[p[63],p[64]];perto=Math.max(-.7,Math.min((p[65]-3)*.2,.45))}
+incl+=((vivo?-.35:-.75)-incl)*k;prof+=(perto-prof)*k;
+// suaviza o tremor parado, mas segue na hora quando a mão se mexe
+jun=jun.map((j,i)=>{const q=Math.min(1,dt*14+Math.hypot(...j.map((v,c)=>alvo[i][c]-v))*dt*70);return j.map((v,c)=>v+(alvo[i][c]-v)*q)});
+const qp=Math.min(1,dt*12+Math.hypot(ap[0]-pos[0],ap[1]-pos[1])*dt*180);pos=pos.map((v,i)=>v+(ap[i]-v)*qp);
+golpe=Math.max(golpe-dt*3.5,0);const sw=Math.sin(golpe*3.14)*(golpe>.5?1:-1);
+const base=[(pos[0]-.5)*1.3+sw*gx*.2,2.5-(pos[1]-.6)*1.5+sw*gy*.2,-2.3+prof],c=Math.cos(incl),sn=Math.sin(incl),S=.31;
+const P3=jun.map(([x,y,z])=>[base[0]+x*S,base[1]+(y*c-z*sn)*S,base[2]+(y*sn+z*c)*S]);
+G.clear(256);
+OSSOS.forEach(([a,b])=>{const palma=a==0||b-a!=1||[5,9,13].includes(a)&&b!=a+1;haste(cil,P3[a],P3[b],palma?.075:a%4==1?.062:.053,draw)});
+P3.forEach((p,i)=>{const r=i==0?.11:i%4==0?.051:i%4==1?.072:.059;draw(esf,[r,0,0,0,0,r,0,0,0,0,r,0,...p,1],[])});
+for(const i of[4,8,12,16,20]){const p=P3[i],r=.033;draw(unha,[r,0,0,0,0,r*1.4,0,0,0,0,r*.6,0,p[0],p[1],p[2]+.03,1],[])}
+const cot=[base[0]+.35,base[1]-.85,base[2]+.75];haste(cil,P3[0],cot,.11,draw);haste(manga,P3[0].map((v,i)=>v+(cot[i]-v)*.22),cot,.14,draw);haste(faixa,P3[0].map((v,i)=>v+(cot[i]-v)*.2),cot,.14,draw);
+tips=[P3[8],P3[12]]}
+function cortar(dx,dy){const l=Math.hypot(dx,dy)||1,x=dx/l,y=-dy/l;golpe=1;gx=x;gy=y;const tp=tips[0]||[0,3,-3];ondas.push({x,y,t:0,de:proj(tp)});
+for(let i=0;i<30;i++)parts.push({p:[...tp],v:[x*6+(R()-.5)*5,y*6+(R()-.5)*5,-4-R()*9],l:.3+R()*.4,br:R()<.4});for(const off of[0,.22,-.26]){fatia(x,y,off);cortes.push({x,y,off,t:0})}shake=1;flash=1}
+let aperto=0,presos=[],ondaE=9;
+function esmagar(){if(aperto>0)return;presos=objs.filter(o=>o.tipo=='i'&&!o.t0);if(!presos.length)return;aperto=.001;ondaE=0;
+for(const o of presos){o.preso=1;o.ini=[...o.t];o.giro=(R()-.5)*3;o.axis=[.3,.9,.3];o.folga=[(R()-.5)*1.6,(R()-.5)*1.4,(R()-.5)*1.6];mortes++}
+furia=Math.min(furia+presos.length*.05,1);s.textContent='Esmagar!'}
 function dominio(){if(furia<1)return;furia=0;domT=2.4;s.textContent='Tempestade de cortes!'}
-function mao(p,a){mao_={p,t:performance.now()};armado=a}
+let quadros=[];
+function mao(p,a){const agora=performance.now();quadros=[...quadros.filter(q=>agora-q<1000),agora];mao_={p,t:performance.now()};armado=a}
 let p0=null;f.onpointerdown=e=>p0=[e.clientX,e.clientY];f.onpointerup=e=>{if(!p0)return;const dx=e.clientX-p0[0],dy=e.clientY-p0[1];
-if(Math.hypot(dx,dy)>40)cortar(dx,dy);else if(e.clientY>innerHeight*.86)dominio();p0=null};
+if(Math.hypot(dx,dy)>40)cortar(dx,dy);else if(e.clientY>innerHeight*.86)dominio();else esmagar();p0=null};
 function resize(){const k=Math.min(devicePixelRatio,1.6);for(const c of[g,f]){c.width=innerWidth*k;c.height=innerHeight*k}b.width=innerWidth/4;b.height=innerHeight/4}
 onresize=resize;resize();
 let ult=0,brasa=0;
@@ -94,19 +125,24 @@ dom+=((domT>0?1:0)-dom)*dt*8;
 G.viewport(0,0,W,H);G.clear(16640);G.disable(2929);G.useProgram(Sky);G.uniform1f(loc(Sky,'t'),T);G.uniform1f(loc(Sky,'a'),asp);
 const sp=G.getAttribLocation(Sky,'p');A.forEach(a=>G.disableVertexAttribArray(a));G.bindBuffer(34962,quad.o);G.bufferData(34962,new Float32Array([-1,-1,3,-1,-1,3]),35044);G.enableVertexAttribArray(sp);G.vertexAttribPointer(sp,2,5126,false,0,0);G.drawArrays(4,0,3);G.disableVertexAttribArray(sp);
 G.enable(2929);G.useProgram(P);A.forEach(a=>G.enableVertexAttribArray(a));
-const q=1/tan,j=shake*shake*.3,V=mul([q/asp,0,0,0,0,q,0,0,0,-pitch*q,-1.002,-1,0,0,-.2,0],tr((R()-.5)*j,-eye[1]+(R()-.5)*j,0));
+const q=1/tan,j=shake*shake*.3;V=mul([q/asp,0,0,0,0,q,0,0,0,-pitch*q,-1.002,-1,0,0,-.2,0],tr((R()-.5)*j,-eye[1]+(R()-.5)*j,0));
 G.uniformMatrix4fv(loc(P,'V'),false,V);G.uniform1f(loc(P,'t'),T);G.uniform1f(loc(P,'dom'),dom);const uM=loc(P,'M'),uK=loc(P,'K');
-const draw=(m,M,K)=>{const k=new Float32Array(20);K.forEach((p,i)=>k.set(p,i*4));G.uniform4fv(uK,k);G.uniformMatrix4fv(uM,false,M);G.bindBuffer(34962,m.o);
+const draw=(m,M,K,am=0,cen=[0,0,0])=>{G.uniform1f(loc(P,'am'),am);G.uniform3fv(loc(P,'cen'),cen);const k=new Float32Array(20);K.forEach((p,i)=>k.set(p,i*4));G.uniform4fv(uK,k);G.uniformMatrix4fv(uM,false,M);G.bindBuffer(34962,m.o);
 [[3,0],[3,12],[4,24]].forEach(([n,o],i)=>G.vertexAttribPointer(A[i],n,5126,false,40,o));G.drawArrays(4,0,m.n)};
 draw(chao,tr(0,0,0),[]);
-for(const o of objs){if(o.t0){o.t0+=dt;if(o.t0>.16){o.v[1]-=11*dt;o.t=o.t.map((v,i)=>v+o.v[i]*dt);o.a+=o.w*dt;
+if(aperto>0){aperto+=dt;const k=Math.min(aperto/.6,1),e=k*k;if(k>=1&&shake<.3&&aperto<.66){shake=1.4;flash=1}
+for(const o of presos){o.am=Math.min(k*1.4,1);o.a=e*o.giro;o.t=o.ini.map((v,i)=>v+([0,2.4,-11][i]+o.folga[i]*(1.55-e)-o.o[i]-o.c[i]-v)*e)}
+if(aperto>1.05){aperto=0;shake=1;flash=.8;for(const o of presos){o.preso=0;o.t0=.2;o.w=(R()-.5)*7;o.v=[o.folga[0]*7,2+R()*6,o.folga[2]*6]}
+for(let i=0;i<150;i++)parts.push({p:[0,2.4,-11],v:[(R()-.5)*24,(R()-.3)*18,(R()-.5)*18],l:.4+R(),br:R()<.3});presos=[]}}
+for(const o of objs){if(o.preso){}else if(o.t0){o.t0+=dt;if(o.t0>.16){o.v[1]-=11*dt;o.t=o.t.map((v,i)=>v+o.v[i]*dt);o.a+=o.w*dt;
 if(o.o[1]+o.c[1]+o.t[1]<.25&&o.v[1]<0){o.t[1]=.25-o.c[1]-o.o[1];o.v=[o.v[0]*.5,-o.v[1]*.25,o.v[2]*.5];o.w*=.5}}}
 else if(o.tipo=='i'){o.o[2]+=dt*1.5;o.o[1]=Math.abs(Math.sin(T*5+o.o[0]*3))*.18;if(o.o[2]>-5){o.morto=1;dano=1;shake=1;vida-=.12;if(vida<=0){vida=1;mortes=0;furia=0}}}
 else{o.sobe=Math.max(o.sobe-dt,0);o.o[1]=-o.sobe*11}
 if(o.volta){o.volta-=dt;if(o.volta<=0){o.volta=0;objs.push(poe(o.id))}}
-draw(o.m,mat(o),o.K)}
+draw(o.m,mat(o),o.K,o.am||0,o.c)}
 objs=objs.filter(o=>!o.morto&&(o.t0<3||o.volta>0));
 prox-=dt;if(prox<0&&objs.filter(o=>o.tipo=='i'&&!o.t0).length<8){prox=.9;objs.push(horda(-30-R()*6))}
+desenhaMao(draw,dt,ms);
 B.drawImage(g,0,0,b.width,b.height);
 F.clearRect(0,0,W,H);F.globalCompositeOperation='lighter';
 if(R()<.7)parts.push({p:[(R()-.5)*14,R()*5,-4-R()*20],v:[R()-.5,1+R(),0],l:1.5,br:0,fogo:1});
@@ -119,6 +155,13 @@ for(const c of cortes){c.t+=dt;const a=Math.max(1-c.t/.5,0),len=Math.min(c.t/.07
 for(const[e,cor]of[[.06,`rgba(255,0,45,${a*.35})`],[.02,`rgba(255,40,70,${a*.85})`],[.006,`rgba(255,255,255,${a})`]]){const w=e*W*a;F.fillStyle=cor;F.beginPath();
 F.moveTo(cx-c.x*len,cy+c.y*len);F.lineTo(cx-c.y*w,cy-c.x*w);F.lineTo(cx+c.x*len,cy-c.y*len);F.lineTo(cx+c.y*w,cy+c.x*w);F.fill()}}
 cortes=cortes.filter(c=>c.t<.5);
+const brilho=(x,y,r,a)=>{const gr=F.createRadialGradient(x,y,0,x,y,r);gr.addColorStop(0,`rgba(255,220,220,${a})`);gr.addColorStop(.3,`rgba(255,20,60,${a*.7})`);gr.addColorStop(1,'rgba(255,0,40,0)');F.fillStyle=gr;F.fillRect(x-r,y-r,r*2,r*2)};
+for(const t of tips){const u=proj(t);if(u)brilho(u[0],u[1],W*(armado&&mao_&&ms-mao_.t<400?.11+Math.sin(T*30)*.02:domT>0?.14:.04),.9)}
+if(ondaE<1){ondaE+=dt*1.2;const u=proj([0,2.4,-11]);if(u)for(let i=0;i<4;i++){const k=1-((ondaE*1.8+i*.25)%1);F.strokeStyle=`rgba(255,40,80,${(1-k)*.9})`;F.lineWidth=W*.012;F.beginPath();F.ellipse(u[0],u[1],W*.6*k,W*.45*k,0,0,TAU);F.stroke()}}
+// onda em meia-lua saindo dos dedos para o centro
+for(const o of ondas){o.t+=dt*4;if(!o.de)continue;const k=Math.min(o.t,1),x=o.de[0]+(W/2-o.de[0])*k,y=o.de[1]+(H*.45-o.de[1])*k,an=Math.atan2(-o.y,o.x),r=W*(.15+k*.6);
+for(const[lw,cor]of[[.09,`rgba(255,0,45,${(1-k)*.6})`],[.025,`rgba(255,235,235,${1-k})`]]){F.strokeStyle=cor;F.lineWidth=W*lw*(1-k*.5);F.beginPath();F.ellipse(x,y,r,r*.3,an,3.35,6.07);F.stroke()}}
+ondas=ondas.filter(o=>o.t<1);
 F.fillStyle=`rgba(255,30,70,${flash*.4})`;F.fillRect(0,0,W,H);flash=Math.max(flash-dt*5,0);shake=Math.max(shake-dt*2.5,0);
 F.globalCompositeOperation='source-over';
 if(dano>0){F.strokeStyle=`rgba(255,0,0,${dano})`;F.lineWidth=W*.09;F.strokeRect(0,0,W,H);dano-=dt*2}
@@ -126,9 +169,8 @@ F.fillStyle='#fff';F.font=`900 ${W*.06}px sans-serif`;F.fillText('Abates: '+mort
 const bar=(y,v,c)=>{F.fillStyle='#0009';F.fillRect(W*.04,y,W*.45,H*.012);F.fillStyle=c;F.fillRect(W*.04,y,W*.45*v,H*.012)};
 bar(H*.065,vida,'#2ee676');bar(H*.085,furia,'#ff2050');
 if(furia>=1){F.textAlign='center';F.fillText('TOQUE AQUI: TEMPESTADE',W/2,H*.93);F.textAlign='left'}
-if(mao_&&ms-mao_.t<400){F.fillStyle=armado?'#ff2050':'#fff';for(let i=0;i<42;i+=2){F.beginPath();F.arc(W*(.68+mao_.p[i]*.28),H*(.78+mao_.p[i+1]*.14),W*.008,0,TAU);F.fill()}
-F.font=`bold ${W*.035}px sans-serif`;F.fillText(armado?'PRONTO, CORTE!':'Mão vista',W*.68,H*.765)}
+if(mao_&&ms-mao_.t<400){F.fillStyle=armado?'#ff2050':'#fff';F.font=`bold ${W*.035}px sans-serif`;F.fillText((armado?'PRONTO, CORTE!':'Mão vista')+' '+quadros.length+'/s',W*.6,H*.765)}
 requestAnimationFrame(quadro)}
-s.textContent='Dois dedos para cima, depois mova a mão para cortar';
+s.textContent='Dois dedos: corte. Abra a mão e feche: esmague.';
 requestAnimationFrame(quadro);
 </script>

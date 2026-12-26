@@ -1,3 +1,19 @@
+#id 2026-12-26-f
+#titulo Reconhecimento em tempo real
+- Câmera processada ao vivo, com aceleração gráfica quando o celular permitir
+- Gestos mais firmes e menos cortes perdidos
+
+#id 2026-12-26-e
+#titulo Esmagar
+- Agora usa a câmera traseira: mão atrás do celular
+- Abra a mão e feche para esmagar os inimigos
+- A mão copia giro, dedos e distância
+
+#id 2026-12-26-d
+#titulo Sua mão no jogo
+- Mão 3D em primeira pessoa copia seus gestos
+- Cortes e brilho saem dos seus dedos
+
 #id 2026-12-26-c
 #titulo Arena na vertical
 - Hordas, cenário cortável e Tempestade de cortes

@@ -42,11 +42,11 @@ class MainActivity : AppCompatActivity() {
         val futuro = ProcessCameraProvider.getInstance(this)
         futuro.addListener({
             try {
-                val r = Rastreador(this, { p, a -> runOnUiThread { jogo.mao(p, a) } }) { dx, dy -> runOnUiThread { jogo.cortar(dx, dy) } }
+                val r = Rastreador(this, { p, a -> runOnUiThread { jogo.mao(p, a) } }, { runOnUiThread { jogo.esmagar() } }) { dx, dy -> runOnUiThread { jogo.cortar(dx, dy) } }
                 val analise = ImageAnalysis.Builder().setOutputImageFormat(ImageAnalysis.OUTPUT_IMAGE_FORMAT_RGBA_8888).build()
                 analise.setAnalyzer(fila, r)
-                futuro.get().bindToLifecycle(this, CameraSelector.DEFAULT_FRONT_CAMERA, analise)
-                jogo.status = "Dois dedos para cima, depois mova a mão para cortar"
+                futuro.get().bindToLifecycle(this, CameraSelector.DEFAULT_BACK_CAMERA, analise)
+                jogo.status = "Dois dedos: corte. Abra a mão e feche: esmague."
             } catch (e: Exception) { jogo.status = "Erro na câmera: ${e.message}" }
         }, ContextCompat.getMainExecutor(this))
     }

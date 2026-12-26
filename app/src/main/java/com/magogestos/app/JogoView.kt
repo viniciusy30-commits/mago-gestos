@@ -11,5 +11,6 @@ class JogoView(c: Context) : WebView(c) {
     var status: String = ""
         set(v) { field = v; evaluateJavascript("if(window.s)s.textContent=${JSONObject.quote(v)}", null) }
     fun mao(p: String, armado: Boolean) = evaluateJavascript("if(window.mao)mao($p,$armado)", null)
+    fun esmagar() = evaluateJavascript("esmagar()", null)
     fun cortar(dx: Float, dy: Float) = evaluateJavascript("cortar($dx,$dy)", null)
 }
