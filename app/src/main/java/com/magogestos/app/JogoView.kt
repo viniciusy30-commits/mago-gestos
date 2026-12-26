@@ -10,5 +10,6 @@ class JogoView(c: Context) : WebView(c) {
     init { settings.javaScriptEnabled = true; loadUrl("file:///android_asset/jogo.html") }
     var status: String = ""
         set(v) { field = v; evaluateJavascript("if(window.s)s.textContent=${JSONObject.quote(v)}", null) }
+    fun mao(p: String, armado: Boolean) = evaluateJavascript("if(window.mao)mao($p,$armado)", null)
     fun cortar(dx: Float, dy: Float) = evaluateJavascript("cortar($dx,$dy)", null)
 }

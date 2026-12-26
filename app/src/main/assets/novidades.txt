@@ -1,3 +1,8 @@
+#id 2026-12-26-c
+#titulo Arena na vertical
+- Hordas, cenário cortável e Tempestade de cortes
+- Gesto mais fácil de reconhecer, com indicador na tela
+
 #id 2026-12-26-b
 #titulo Desmantelar em 3D
 - Cenário 3D com torres e monstros
