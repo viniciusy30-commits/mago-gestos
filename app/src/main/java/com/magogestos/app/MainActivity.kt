@@ -18,7 +18,6 @@ import java.util.concurrent.Executors
 
 class MainActivity : AppCompatActivity() {
     private lateinit var jogo: JogoView
-    private var rastreador: Rastreador? = null
     private val fila = Executors.newSingleThreadExecutor()
     private val pedir = registerForActivityResult(ActivityResultContracts.RequestPermission()) {
         if (it) ligar() else jogo.status = "Libere a câmera nas configurações do Android"
@@ -43,20 +42,19 @@ class MainActivity : AppCompatActivity() {
         val futuro = ProcessCameraProvider.getInstance(this)
         futuro.addListener({
             try {
-                val r = Rastreador(this, { jogo.olhar = it }, { m -> runOnUiThread { jogo.status = m.nome + "!"; jogo.lancar(m) } })
-                rastreador = r
+                val r = Rastreador(this) { dx, dy -> runOnUiThread { jogo.cortar(dx, dy) } }
                 val analise = ImageAnalysis.Builder().setOutputImageFormat(ImageAnalysis.OUTPUT_IMAGE_FORMAT_RGBA_8888).build()
                 analise.setAnalyzer(fila, r)
                 futuro.get().bindToLifecycle(this, CameraSelector.DEFAULT_FRONT_CAMERA, analise)
-                jogo.status = "Punho: fogo   V: raio   Mão aberta: gelo"
+                jogo.status = "Dois dedos para cima, depois corte com a mão. Deslize para girar."
             } catch (e: Exception) { jogo.status = "Erro na câmera: ${e.message}" }
         }, ContextCompat.getMainExecutor(this))
     }
 
     private fun config() {
         AlertDialog.Builder(this).setTitle("Configurações (versão ${packageManager.getPackageInfo(packageName, 0).versionName})")
-            .setItems(arrayOf("Centralizar a cabeça", "Verificar atualização")) { _, i ->
-                if (i == 0) rastreador?.zero = null else Updater.check(this, true)
+            .setItems(arrayOf("Verificar atualização")) { _, _ ->
+                Updater.check(this, true)
             }.show()
     }
 

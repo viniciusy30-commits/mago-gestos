@@ -1,3 +1,9 @@
+#id 2026-12-26-b
+#titulo Desmantelar em 3D
+- Cenário 3D com torres e monstros
+- Dois dedos para cima e um movimento de mão cortam na direção que você quiser
+- Deslize o dedo para girar a visão
+
 #id 2026-12-26-a
 #titulo Primeiro protótipo
 - Punho lança fogo, V lança raio, mão aberta lança gelo

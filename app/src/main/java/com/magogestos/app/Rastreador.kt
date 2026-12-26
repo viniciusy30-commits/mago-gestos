@@ -10,51 +10,43 @@ import com.google.mediapipe.framework.image.BitmapImageBuilder
 import com.google.mediapipe.tasks.components.containers.NormalizedLandmark
 import com.google.mediapipe.tasks.core.BaseOptions
 import com.google.mediapipe.tasks.vision.core.RunningMode
-import com.google.mediapipe.tasks.vision.facelandmarker.FaceLandmarker
 import com.google.mediapipe.tasks.vision.handlandmarker.HandLandmarker
 import kotlin.math.hypot
 
-class Rastreador(c: Context, private val olhar: (Float) -> Unit, private val gesto: (Magia) -> Unit) : ImageAnalysis.Analyzer {
-    private fun base(n: String) = BaseOptions.builder().setModelAssetPath(n).build()
+class Rastreador(c: Context, private val corte: (Float, Float) -> Unit) : ImageAnalysis.Analyzer {
     private val mao = HandLandmarker.createFromOptions(c, HandLandmarker.HandLandmarkerOptions.builder()
-        .setBaseOptions(base("hand_landmarker.task")).setRunningMode(RunningMode.VIDEO).setNumHands(1).build())
-    private val rosto = FaceLandmarker.createFromOptions(c, FaceLandmarker.FaceLandmarkerOptions.builder()
-        .setBaseOptions(base("face_landmarker.task")).setRunningMode(RunningMode.VIDEO).setNumFaces(1).build())
-
-    @Volatile var zero: Float? = null
-    private var vezMao = false
-    private var atual: Magia? = null
-    private var desde = 0L
-    private var disparou = false
+        .setBaseOptions(BaseOptions.builder().setModelAssetPath("hand_landmarker.task").build())
+        .setRunningMode(RunningMode.VIDEO).setNumHands(1).build())
+    private var armadoAte = 0L
+    private var pausaAte = 0L
+    private val rastro = ArrayDeque<Triple<Long, Float, Float>>()
 
     override fun analyze(img: ImageProxy) {
         val giro = Matrix().apply { postRotate(img.imageInfo.rotationDegrees.toFloat()) }
         val b = img.toBitmap()
         img.close()
-        val mp = BitmapImageBuilder(Bitmap.createBitmap(b, 0, 0, b.width, b.height, giro, true)).build()
+        val foto = Bitmap.createBitmap(b, 0, 0, b.width, b.height, giro, true)
         val t = SystemClock.uptimeMillis()
-        vezMao = !vezMao
-        if (vezMao) {
-            val m = mao.detectForVideo(mp, t).landmarks().firstOrNull()?.let { ler(it) }
-            if (m != atual) { atual = m; desde = t; disparou = false }
-            if (m != null && !disparou && t - desde > 250) { disparou = true; gesto(m) }
-        } else {
-            val r = rosto.detectForVideo(mp, t).faceLandmarks().firstOrNull() ?: return
-            // posição do nariz entre as duas bochechas
-            val d = (r[1].x() - (r[234].x() + r[454].x()) / 2) / (r[454].x() - r[234].x())
-            val z = zero ?: d.also { zero = it }
-            olhar((-(d - z) * 5f).coerceIn(-1.5f, 1.5f))
+        val l = mao.detectForVideo(BitmapImageBuilder(foto).build(), t).landmarks().firstOrNull() ?: return
+        if (t < pausaAte) return
+        if (doisDedos(l)) armadoAte = t + 600
+        if (t > armadoAte) { rastro.clear(); return }
+        // espelha o x (câmera frontal) e corrige a proporção da imagem
+        val x = -l[8].x() * foto.width / foto.height
+        val y = l[8].y()
+        rastro.addLast(Triple(t, x, y))
+        while (t - rastro.first().first > 300) rastro.removeFirst()
+        val dx = x - rastro.first().second
+        val dy = y - rastro.first().third
+        if (hypot(dx, dy) > 0.22f) {
+            corte(dx, dy)
+            rastro.clear(); armadoAte = 0; pausaAte = t + 700
         }
     }
 
-    private fun ler(l: List<NormalizedLandmark>): Magia? {
+    private fun doisDedos(l: List<NormalizedLandmark>): Boolean {
         fun dist(i: Int) = hypot(l[i].x() - l[0].x(), l[i].y() - l[0].y())
         val d = listOf(8, 12, 16, 20).map { dist(it) > dist(it - 2) * 1.1f }
-        return when {
-            d.none { it } -> Magia.FOGO
-            d.all { it } -> Magia.GELO
-            d[0] && d[1] && !d[2] && !d[3] -> Magia.RAIO
-            else -> null
-        }
+        return d[0] && d[1] && !d[2] && !d[3] && l[8].y() < l[5].y()
     }
 }
