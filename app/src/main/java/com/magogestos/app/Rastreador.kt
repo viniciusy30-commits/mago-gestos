@@ -1,8 +1,6 @@
 package com.magogestos.app
 
 import android.content.Context
-import android.graphics.Bitmap
-import android.graphics.Matrix
 import android.os.SystemClock
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageProxy
@@ -20,11 +18,10 @@ import kotlin.math.sqrt
 class Rastreador(private val c: Context, private val visto: (String, Boolean) -> Unit, private val esmagar: () -> Unit,
                  private val corte: (Float, Float) -> Unit) : ImageAnalysis.Analyzer {
     private var mao: HandLandmarker? = null
-    @Volatile private var usarGpu = true
+    @Volatile private var usarGpu = false
     @Volatile private var trocar = false
     private var ultimoQuadro = 0L
 
-    private val esticado = BooleanArray(4)
     private var poseDesde = 0L
     private var abertaDesde = 0L
     private var abertoAte = 0L
@@ -46,10 +43,8 @@ class Rastreador(private val c: Context, private val visto: (String, Boolean) ->
         .build())
 
     override fun analyze(img: ImageProxy) {
-        val giro = Matrix().apply { postRotate(img.imageInfo.rotationDegrees.toFloat()) }
-        val b = img.toBitmap()
+        val foto = img.toBitmap()
         img.close()
-        val foto = Bitmap.createBitmap(b, 0, 0, b.width, b.height, giro, true)
         if (trocar) { trocar = false; mao?.close(); mao = null }
         if (mao == null) mao = try { criar(usarGpu) } catch (e: Exception) { usarGpu = false; criar(false) }
         val m = mao ?: return
@@ -64,7 +59,7 @@ class Rastreador(private val c: Context, private val visto: (String, Boolean) ->
         val w = r.worldLandmarks().firstOrNull()
         if (l == null || w == null) {
             // a mão borrou no meio do golpe: vale o movimento que já foi visto
-            if (t < armadoAte && t - vistoEm < 200 && hypot(parcialX, parcialY) > tamanho * 0.45f) cortar(t, parcialX, parcialY)
+            if (t < armadoAte && t - vistoEm < 200 && hypot(parcialX, parcialY) > tamanho * 0.35f) cortar(t, parcialX, parcialY)
             return
         }
         vistoEm = t
@@ -78,32 +73,32 @@ class Rastreador(private val c: Context, private val visto: (String, Boolean) ->
             val bx = w[mcp + 3].x() - w[mcp + 1].x(); val by = w[mcp + 3].y() - w[mcp + 1].y(); val bz = w[mcp + 3].z() - w[mcp + 1].z()
             return (ax * bx + ay * by + az * bz) / (sqrt((ax * ax + ay * ay + az * az) * (bx * bx + by * by + bz * bz)) + 1e-6f)
         }
-        for (i in 0..3) esticado[i] = reto(5 + i * 4) > if (esticado[i]) 0.35f else 0.65f
+        val d = FloatArray(4) { reto(5 + it * 4) }
+        val frente = (d[0] + d[1]) / 2
+        val tras = (d[2] + d[3]) / 2
 
         // abrir a mão e fechar = esmagar
-        if (esticado.all { it }) {
+        if (d.count { it > 0.5f } >= 3 && tras > 0.45f) {
             if (abertaDesde == 0L) abertaDesde = t
-            if (t - abertaDesde >= 90) abertoAte = t + 1200
+            if (t - abertaDesde >= 60) abertoAte = t + 1500
         } else abertaDesde = 0
-        if (t < abertoAte && t > pausaAte && esticado.count { it } <= 1 && !(esticado[0] && esticado[1])) {
+        if (t < abertoAte && t > pausaAte && d.average() < 0.3) {
             esmagar()
-            abertoAte = 0; armadoAte = 0; pausaAte = t + 900
+            abertoAte = 0; armadoAte = 0; pausaAte = t + 800
         }
 
-        if (esticado[0] && esticado[1] && !esticado[2] && !esticado[3] && ys[8] < ys[0]) {
-            if (poseDesde == 0L) poseDesde = t
-            if (t - poseDesde >= 60 && t > pausaAte) {
-                if (t > armadoAte) rastro.clear()
-                armadoAte = t + 1200
-            }
-        } else poseDesde = 0
+        // dois dedos: indicador e médio bem mais retos que os outros dois
+        if (frente > 0.45f && frente - tras > 0.35f && t > pausaAte) {
+            if (t > armadoAte) rastro.clear()
+            armadoAte = t + 2000
+        }
         val armado = t < armadoAte
 
         fun img(i: Int, j: Int) = hypot(xs[i] - xs[j], ys[i] - ys[j])
         fun real(i: Int, j: Int) = hypot(w[i].x() - w[j].x(), w[i].y() - w[j].y())
         val escala = (img(0, 9) + img(5, 17)) / (real(0, 9) + real(5, 17) + 0.001f)
-        val pontos = w.joinToString(",") { "${it.x()},${it.y()},${it.z()}" }
-        visto("[$pontos,${l[0].x()},${l[0].y()},$escala]", armado)
+        val pontos = w.joinToString(",") { "%.4f,%.4f,%.4f".format(java.util.Locale.US, it.x(), it.y(), it.z()) }
+        visto("[$pontos,${l[0].x()},${l[0].y()},$escala,${SystemClock.uptimeMillis() - t}]", armado)
 
         if (!armado) { rastro.clear(); parcialX = 0f; parcialY = 0f; return }
         rastro.addLast(Triple(t, xs[9], ys[9]))
@@ -112,7 +107,7 @@ class Rastreador(private val c: Context, private val visto: (String, Boolean) ->
         val longe = rastro.maxByOrNull { hypot(xs[9] - it.second, ys[9] - it.third) } ?: return
         parcialX = xs[9] - longe.second
         parcialY = ys[9] - longe.third
-        if (hypot(parcialX, parcialY) > maxOf(tamanho * 0.7f, 0.06f)) cortar(t, parcialX, parcialY)
+        if (hypot(parcialX, parcialY) > maxOf(tamanho * 0.55f, 0.05f)) cortar(t, parcialX, parcialY)
     }
 
     private fun cortar(t: Long, dx: Float, dy: Float) {

@@ -38,12 +38,19 @@ class MainActivity : AppCompatActivity() {
         Updater.autoCheck(this)
     }
 
+    @androidx.annotation.OptIn(androidx.camera.camera2.interop.ExperimentalCamera2Interop::class)
     private fun ligar() {
         val futuro = ProcessCameraProvider.getInstance(this)
         futuro.addListener({
             try {
                 val r = Rastreador(this, { p, a -> runOnUiThread { jogo.mao(p, a) } }, { runOnUiThread { jogo.esmagar() } }) { dx, dy -> runOnUiThread { jogo.cortar(dx, dy) } }
-                val analise = ImageAnalysis.Builder().setOutputImageFormat(ImageAnalysis.OUTPUT_IMAGE_FORMAT_RGBA_8888).build()
+                @Suppress("DEPRECATION")
+                val molde = ImageAnalysis.Builder().setOutputImageFormat(ImageAnalysis.OUTPUT_IMAGE_FORMAT_RGBA_8888)
+                    .setTargetResolution(android.util.Size(480, 640)).setOutputImageRotationEnabled(true)
+                // pede 30 quadros por segundo mesmo com pouca luz (menos borrão e atraso)
+                androidx.camera.camera2.interop.Camera2Interop.Extender(molde).setCaptureRequestOption(
+                    android.hardware.camera2.CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE, android.util.Range(30, 30))
+                val analise = molde.build()
                 analise.setAnalyzer(fila, r)
                 futuro.get().bindToLifecycle(this, CameraSelector.DEFAULT_BACK_CAMERA, analise)
                 jogo.status = "Dois dedos: corte. Abra a mão e feche: esmague."

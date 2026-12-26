@@ -1,3 +1,8 @@
+#id 2026-12-26-g
+#titulo Mais leve e responsivo
+- Gráficos bem mais leves, com resolução automática
+- Câmera mais rápida e gestos mais fáceis
+
 #id 2026-12-26-f
 #titulo Reconhecimento em tempo real
 - Câmera processada ao vivo, com aceleração gráfica quando o celular permitir
