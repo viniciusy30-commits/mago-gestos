@@ -1,0 +1,4 @@
+#id 2026-12-26-a
+#titulo Primeiro protótipo
+- Punho lança fogo, V lança raio, mão aberta lança gelo
+- Vire a cabeça para olhar para os lados
